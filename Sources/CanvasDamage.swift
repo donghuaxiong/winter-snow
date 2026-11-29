@@ -80,8 +80,12 @@ extension Flake {
 
 extension SnowSurface {
     var paintBounds: CGRect {
-        CGRect(x: rect.minX - 18, y: rect.minY - maximumDepth - 5,
-               width: rect.width + 36, height: maximumDepth + cornerRadius + 23)
+        if ornamentProfile != nil {
+            return CGRect(x: rect.minX - 2, y: rect.minY - maximumDepth - 2,
+                          width: rect.width + 4, height: rect.height + maximumDepth + 5)
+        }
+        return CGRect(x: rect.minX - 18, y: rect.minY - maximumDepth - 5,
+                      width: rect.width + 36, height: maximumDepth + cornerRadius + 23)
     }
 }
 

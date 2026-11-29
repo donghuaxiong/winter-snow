@@ -408,6 +408,7 @@ private enum SelfTest {
         checkSnowballThrows(in: region)
         checkSnowballLedgeFalls(in: region)
         checkFestiveEffects(in: region)
+        checkOrnamentSnow(in: region)
         checkStageAndDock(in: region)
         checkSnowSweep(in: region)
         checkCanvasDamage()
@@ -473,7 +474,7 @@ private enum SelfTest {
         let screens = NSScreen.screens
         let visible = DesktopWindow.onscreen(primaryTop: screens.first?.frame.maxY ?? 0,
                                            ignoring: ProcessInfo.processInfo.processIdentifier)
-        print("Passed: window snow, natural overflow, pause and resume, Dock and Stage Manager geometry, plow cycle, preset and free-form snowmen, snowman collections, snowball growth, throws, window-to-window falls and floor impacts, free-hanging and attached lights, fullscreen and power policy, gusts, sleigh gifts, tree branch snow, partial repaint, calendar, scene persistence, and \(Wallpaper.all.count) wallpapers.")
+        print("Passed: window and contoured ornament snow, natural overflow, pause and resume, Dock and Stage Manager geometry, plow cycle, preset and free-form snowmen, snowman collections, snowball growth, throws, window-to-window falls and floor impacts, free-hanging and attached lights, fullscreen and power policy, gusts, sleigh gifts, tree branch snow, partial repaint, calendar, scene persistence, and \(Wallpaper.all.count) wallpapers.")
         if let visible {
             print("Live WindowServer: \(screens.count) display(s), \(visible.count) eligible window(s).")
         } else {
@@ -1107,6 +1108,36 @@ private enum SelfTest {
         }
         precondition(contacted && flick.balls.first?.id == thrown.id,
                      "A fast push can still be caught by a low window when the ball clips the exposed lip")
+    }
+
+    private static func checkOrnamentSnow(in region: CGRect) {
+        let id = SurfaceID.decoration(UUID())
+        let cap = SnowSurface(id: id, rect: CGRect(x: 100, y: 80, width: 24, height: 4),
+                              visible: [100...124], floor: false,
+                              ornamentProfile: OrnamentSnowProfile(spacing: 6, offsets: [4, 1, 0, 1, 4], depthLimit: 2))
+        var scene = DisplayScene(id: 11)
+        scene.setSurfaces([cap])
+        precondition(cap.settlingY(at: 100, depth: 2) == 84)
+        precondition(cap.settlingY(at: 112, depth: 2) == 78)
+        precondition(scene.landing(at: 123, from: 78, to: 82) == nil)
+        precondition(scene.landing(at: 123, from: 82, to: 86)?.surface.id == id)
+        precondition(scene.sweptLanding(from: p(112, 70), to: p(112, 90), radius: 14, excluding: nil) == nil)
+
+        var settings = SnowSettings()
+        settings.wind = 0
+        settings.gusts = 0
+        for _ in 0..<28 {
+            scene.flakes = Array(repeating: Flake(x: 112, y: 76, radius: 1, speed: 120, phase: 0, depth: 1), count: 5)
+            scene.step(size: region.size, delta: 0.05, time: 0, settings: settings, reduced: false, emitting: false)
+        }
+        let depth = scene.drift(on: id)!.heights.max()!
+        precondition(depth > 0.4 && depth <= cap.maximumDepth && !scene.flakes.isEmpty)
+        var covered = cap
+        covered.occluders = [CGRect(x: 100, y: 66, width: 35, height: 35)]
+        scene.setSurfaces([covered])
+        precondition(scene.landing(at: 112, from: 70, to: 90) == nil)
+        let tree = Ornament(kind: .tree, display: 1, x: 0.5, y: 0.5)
+        precondition(OrnamentSnow.surface(for: tree, in: region, visibleOn: region, coveredBy: []) == nil)
     }
 
     private static func checkFestiveEffects(in region: CGRect) {

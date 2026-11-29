@@ -182,13 +182,13 @@ struct TreeBranchSnow {
                 let tip = Self.point(index, side: sign, in: rect)
                 let inner = p(tip.x - sign * rect.width * (0.059 + CGFloat(index) * 0.012), tip.y - rect.height * 0.017)
                 let middle = p((tip.x + inner.x) / 2, (tip.y + inner.y) / 2 - 1.45)
-                let depth = load * (2.1 + CGFloat(index) * 0.49) * rect.width / 154
+                let depth = min(2.7, load * (1.30 + CGFloat(index) * 0.26) * rect.width / 154)
                 let path = CGMutablePath()
                 path.move(to: inner)
                 path.addQuadCurve(to: tip, control: p(middle.x, middle.y - depth))
-                path.addQuadCurve(to: inner, control: p(middle.x, middle.y + depth * 0.68))
+                path.addQuadCurve(to: inner, control: p(middle.x, middle.y + depth * 0.42))
                 path.closeSubpath()
-                ink.ctx.setFillColor(NSColor(rgb: 0xe9f5ff, alpha: min(0.98, load + 0.23)).cgColor)
+                ink.ctx.setFillColor(NSColor(rgb: 0xe1eef5, alpha: min(0.88, load + 0.13)).cgColor)
                 ink.ctx.addPath(path)
                 ink.ctx.fillPath()
             }

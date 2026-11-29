@@ -49,8 +49,10 @@ struct SnowSurface: Equatable {
     let floor: Bool
     var occluders: [CGRect] = []
     var cornerRadius: CGFloat = 0
+    var ornamentProfile: OrnamentSnowProfile?
 
-    var maximumDepth: CGFloat { floor ? 26 : id == .dock ? 7 : 13 }
+    var maximumDepth: CGFloat { ornamentProfile?.depthLimit ?? (floor ? 26 : id == .dock ? 7 : 13) }
+    var lowestContactY: CGFloat { ornamentProfile == nil ? rect.minY + (id == .dock ? cornerRadius : 0) : rect.maxY }
 
     func driftX(localX: CGFloat, recordedWidth: CGFloat) -> CGFloat {
         guard id == .dock, rect.width > 0 else { return localX }
@@ -63,6 +65,11 @@ struct SnowSurface: Equatable {
     }
 
     func settlingY(at x: CGFloat, depth: CGFloat) -> CGFloat {
+        if let profile = ornamentProfile {
+            let base = rect.minY + profile.contactOffset(at: x - rect.minX)
+            let layer = visible.first(where: { $0.contains(x) }).map { OrnamentSnowProfile.depth(depth, at: x, on: $0) } ?? 0
+            return base - layer
+        }
         guard id == .dock, cornerRadius > 0 else { return rect.minY - depth }
         let profile = DockSnowProfile(rect, radius: cornerRadius)
         return profile.contactY(at: x) - depth * profile.coverage(at: x)
@@ -231,15 +238,21 @@ struct DisplayScene {
             if settings.accumulate && flake.depth > 0.22 {
                 for surface in surfaces {
                     let baseline = surface.rect.minY
-                    let bend = surface.id == .dock ? surface.cornerRadius : 0
-                    guard flake.y >= baseline - surface.maximumDepth, old.y < baseline + bend,
+                    guard flake.y >= baseline - surface.maximumDepth, old.y < surface.lowestContactY,
                           surface.visible.contains(where: { $0.contains(flake.x) }) else { continue }
                     let x = flake.x - surface.rect.minX
-                    let y = surface.settlingY(at: flake.x, depth: surface.snowDepth(drift(on: surface.id), at: flake.x))
+                    let depth = surface.snowDepth(drift(on: surface.id), at: flake.x)
+                    let y = surface.settlingY(at: flake.x, depth: depth)
                     guard old.y < y, flake.y >= y else { continue }
-                    if !surface.floor && rng.next() > (surface.id == .dock ? 0.74 : 0.48) { continue }
+                    let onOrnament = surface.ornamentProfile != nil
+                    if onOrnament {
+                        guard depth < surface.maximumDepth * 0.67,
+                              !surface.occluders.contains(where: { $0.contains(p(flake.x, y)) }),
+                              rng.next() < 0.56 else { continue }
+                    } else if !surface.floor && rng.next() > (surface.id == .dock ? 0.74 : 0.48) { continue }
                     if !surface.floor || plow == nil {
-                        land(on: surface, at: x, mass: (surface.floor ? 6.4 : 4.4) * (0.62 + flake.depth * 0.63))
+                        let mass: CGFloat = onOrnament ? 2.1 : surface.floor ? 6.4 : 4.4
+                        land(on: surface, at: x, mass: mass * (0.62 + flake.depth * 0.63))
                     }
                     flake.y = size.height + 20
                     break
@@ -294,6 +307,7 @@ struct DisplayScene {
         guard oldY <= newY else { return nil }
         for surface in surfaces where surface.id != source && surface.visible.contains(where: { $0.contains(x) }) {
             let y = supportHeight(surface, at: x)
+            if surface.ornamentProfile != nil && surface.occluders.contains(where: { $0.contains(p(x, y)) }) { continue }
             if oldY <= y && y <= newY { return (surface, y) }
         }
         return nil
@@ -315,7 +329,7 @@ struct DisplayScene {
         let dx = end.x - start.x, dy = end.y - start.y
         guard dy > 0 else { return nil }
         var firstHit: BallLanding?
-        for surface in surfaces where surface.id != source
+        for surface in surfaces where surface.id != source && surface.ornamentProfile == nil
             && end.y >= surface.rect.minY - surface.maximumDepth
             && start.y <= surface.rect.minY + max(surface.id == .dock ? surface.cornerRadius : 0, radius * 0.16) + 1 {
             let snow = drift(on: surface.id)

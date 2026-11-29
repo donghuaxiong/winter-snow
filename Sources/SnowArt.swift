@@ -85,6 +85,10 @@ enum SnowArt {
     }
 
     static func drift(_ drift: SnowDrift, on surface: SnowSurface, icicles: Bool, ink: Ink) {
+        if surface.ornamentProfile != nil {
+            ornamentDust(drift, on: surface, ink: ink)
+            return
+        }
         if surface.id == .dock {
             dockDrift(drift, on: surface, ink: ink)
             return
@@ -180,6 +184,38 @@ enum SnowArt {
                 ctx.strokePath()
             }
             ctx.restoreGState()
+        }
+    }
+
+    private static func ornamentDust(_ drift: SnowDrift, on surface: SnowSurface, ink: Ink) {
+        let ctx = ink.ctx
+        for span in surface.visible {
+            var top: [CGPoint] = [], middle: [CGPoint] = [], bottom: [CGPoint] = []
+            var peak: CGFloat = 0
+            let positions = Array(stride(from: span.lowerBound, to: span.upperBound, by: 1.5)) + [span.upperBound]
+            for x in positions {
+                let base = surface.settlingY(at: x, depth: 0)
+                let roof = surface.settlingY(at: x, depth: surface.snowDepth(drift, at: x))
+                let depth = base - roof
+                peak = max(peak, depth)
+                top.append(p(x, roof))
+                middle.append(p(x, roof + depth * 0.68))
+                // Let the contact edge cover the sprite's antialiasing fringe.
+                bottom.append(p(x, base + min(0.70, depth * 0.32)))
+            }
+            guard peak >= 0.20, top.count >= 2 else { continue }
+            let shading = contour(top)
+            shading.addLines(between: bottom.reversed())
+            shading.closeSubpath()
+            ctx.addPath(shading)
+            ctx.setFillColor(NSColor(rgb: 0xbfd6e8, alpha: 0.88).cgColor)
+            ctx.fillPath()
+            let powder = contour(top)
+            powder.addLines(between: middle.reversed())
+            powder.closeSubpath()
+            ctx.addPath(powder)
+            ctx.setFillColor(NSColor(rgb: 0xf7fbff, alpha: 0.95).cgColor)
+            ctx.fillPath()
         }
     }
 

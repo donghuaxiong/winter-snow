@@ -15,7 +15,7 @@ let posterURL = resources.appending(path: "LockSnow.png")
 let temporaryMovie = resources.appending(path: "LockSnow-render-\(UUID().uuidString).mov")
 let width = 1920, height = 1080, fps: Int32 = 30
 let cycleSeconds = 30
-let seconds = 90
+let seconds = 30
 let dimensions = CGRect(x: 0, y: 0, width: width, height: height)
 let colorSpace = CGColorSpace(name: CGColorSpace.itur_709)!
 let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
@@ -53,7 +53,7 @@ let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
     ],
     AVVideoCompressionPropertiesKey: [
         AVVideoProfileLevelKey: kVTProfileLevel_HEVC_Main10_AutoLevel,
-        AVVideoAverageBitRateKey: 2_800_000,
+        AVVideoAverageBitRateKey: 1_500_000,
         AVVideoExpectedSourceFrameRateKey: fps,
         AVVideoMaxKeyFrameIntervalKey: fps * 2,
     ],

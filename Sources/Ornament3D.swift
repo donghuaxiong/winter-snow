@@ -91,7 +91,7 @@ enum Ornament3D {
         }
     }
 
-    private static func image(for ornament: Ornament, logicalSize: CGSize) -> CGImage? {
+    static func image(for ornament: Ornament, logicalSize: CGSize) -> CGImage? {
         let scale: CGFloat = 2.5
         let pixelSize = CGSize(width: max(128, (logicalSize.width * scale).rounded()),
                                height: max(128, (logicalSize.height * scale).rounded()))

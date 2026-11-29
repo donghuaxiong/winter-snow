@@ -1971,16 +1971,16 @@ final class DesktopEngine {
                 covers.append(rect)
             }
         }
-        for (ornament, rect, target) in placements where ornament.lightStrand == nil && (target == nil || ornament.kind != .lights) {
-            let inset = rect.width * (ornament.kind == .calendar ? 0.04 : 0.27)
-            let edge = CGRect(x: rect.minX + inset, y: rect.minY + rect.height * 0.13,
-                              width: rect.width - 2 * inset, height: 4)
-            var covering = studio.map { [screen.local($0)] } ?? []
-            if let target {
-                covering += windows.prefix { $0.id != target.id }.map { screen.local($0.rect) }
+        if model.settings.accumulate {
+            for (ornament, rect, target) in placements {
+                var covering = studio.map { [screen.local($0)] } ?? []
+                if let target {
+                    covering += windows.prefix { $0.id != target.id }.map { screen.local($0.rect) }
+                }
+                if let contour = OrnamentSnow.surface(for: ornament, in: rect, visibleOn: region, coveredBy: covering) {
+                    surfaces.append(contour)
+                }
             }
-            let visible = exposedEdge(edge, inside: region, blockedBy: covering)
-            if !visible.isEmpty { surfaces.append(SnowSurface(id: .decoration(ornament.id), rect: edge, visible: visible, floor: false)) }
         }
         let floorY = region.maxY
         let floor = CGRect(x: region.minX, y: floorY, width: region.width, height: 1)
@@ -2055,6 +2055,9 @@ final class DesktopEngine {
                     let branchSnow = settings.accumulate ? screen.treeSnow[ornament.id] : nil
                     if !reducedMotion { pose.rotation += Double(branchSnow?.rotation ?? 0) }
                     DecorationArt.draw(pose, in: rect, with: ink, time: motionTime, now: Date())
+                    if settings.accumulate, let surface = screen.sim.surfaces.first(where: { $0.id == .decoration(ornament.id) }) {
+                        paintDrift(surface)
+                    }
                     if let branchSnow {
                         ink.ctx.saveGState()
                         ink.ctx.translateBy(x: rect.midX, y: rect.midY)
@@ -2074,7 +2077,7 @@ final class DesktopEngine {
                 ink.ctx.restoreGState()
             }
             if settings.accumulate {
-                for surface in screen.sim.surfaces where surface.id != studioSurface {
+                for surface in screen.sim.surfaces where surface.id != studioSurface && surface.ornamentProfile == nil {
                     paintDrift(surface)
                 }
                 if let pass = screen.sim.plow, let floor = screen.sim.surfaces.first(where: \.floor) {
